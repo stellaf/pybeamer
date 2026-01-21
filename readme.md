@@ -1,5 +1,6 @@
 # codeBeamer Python API Wrapper
 * TODO: Badges
+see usage of example in the cpybeamer.py
 
 ## What is it?
 The **pybeamer** library provides a **simple** way to interact with codeBeamer's REST API using Python. It is based on codeBeamer's swagger v3 version of the API.

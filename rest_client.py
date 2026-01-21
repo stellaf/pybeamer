@@ -8,7 +8,10 @@ from urllib.parse import urlencode
 from time import sleep
 
 class RestClient:
-	default_headers = {'Content-Type': 'application/json'}
+	default_headers = {
+		"Accept": "application/json",
+		"X-Requested-With": "XMLHttpRequest",
+	}
 
 	def __init__(
 		self,
@@ -50,27 +53,33 @@ class RestClient:
 	) -> dict[str, Any] | str:
 		path = self.resource_url(path)
 		url = self.url_joiner(self.url, path)
+
 		if params or flags:
 			url += '?'
 		if params:
 			url += urlencode(params or {})
 		if flags:
 			url += ('&' if params else '') + '&'.join(flags or [])
-		headers = headers or self.default_headers
+
+		if headers is None:
+			headers = self.default_headers
+
 		response = self._session.request(
 			method=method,
 			url=url,
 			headers=headers,
 			data=data,
 			json=json_,
-			timeout=self.timeout,
 			files=files,
-			verify=False
+			timeout=self.timeout,
+			verify=False,
 		)
+
+
 		logger.trace(f'HTTP: {method} {path} -> {response.status_code} {response.reason}')
 		logger.trace(f'HTTP: Response text -> {response.text}')
+
 		if response.status_code == 429:
-			# Rate-limiting. Just wait and run the query again
 			logger.debug(f'Sleeping for {int(response.headers["Retry-After"])}')
 			sleep(int(response.headers['Retry-After']))
 			response = self._session.request(
@@ -81,23 +90,26 @@ class RestClient:
 				json=json_,
 				timeout=self.timeout,
 				files=files,
-				verify=False
+				verify=False,
 			)
-			logger.trace(f'HTTP: {method} {path} -> {response.status_code} {response.reason}')
-			logger.trace(f'HTTP: Response text -> {response.text}')
+
 		try:
-			if response.text:
-				response_content = response.json()
-			else:
-				response_content = response.content
+			response_content = response.json() if response.text else response.content
 		except ValueError:
 			response_content = response.content
+
 		try:
 			response.raise_for_status()
-		except HTTPError as err:
-			pass # For now
+		except HTTPError:
+			logger.error(
+				f"HTTP ERROR {response.status_code} {response.reason}\n"
+				f"URL: {method} {url}\n"
+				f"Response body:\n{response.text}"
+			)
+			raise
+
 		return response_content
-	
+
 	def get(
 		self,
 		path: str,
