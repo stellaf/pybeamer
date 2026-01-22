@@ -41,8 +41,8 @@ class TestRunService:
 		return TestRun(
 			**item,
 			client=self._client,
-			tracker={"id": testrun_tracker_id},
 		)
+
 
 	# --------------------------------------------------
 	# Update (optional mirror)
